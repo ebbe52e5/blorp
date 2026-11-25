@@ -684,6 +684,7 @@ function TipTapEditor({
   onSubmit,
   id,
   hideMenu,
+  stickyToolbar,
 }: {
   autoFocus?: boolean | "delay";
   content: string;
@@ -695,6 +696,7 @@ function TipTapEditor({
   onSubmit?: () => void;
   id?: string;
   hideMenu?: boolean;
+  stickyToolbar: boolean;
 }) {
   const uploadImage = useUploadImageMutation();
   const [isActionMenuOpen, setIsActionMenuOpen] = useState(false);
@@ -846,7 +848,8 @@ function TipTapEditor({
         data-testid="markdown-editor-desktop-toolbar"
         className={cn(
           // Sticky so the toolbar stays reachable while scrolling a long body
-          "flex flex-row justify-between py-1.5 px-2 pb-1 max-md:hidden sticky top-0 z-10 bg-background rounded-t-lg",
+          "flex flex-row justify-between py-1.5 px-2 pb-1 max-md:hidden bg-background rounded-t-lg",
+          stickyToolbar && "sticky top-0 z-10",
           shouldHideMenu && "hidden",
         )}
         onMouseDown={(e) => e.preventDefault()}
@@ -963,6 +966,7 @@ function TextAreaEditor({
   onSubmit,
   id,
   hideMenu,
+  stickyToolbar,
 }: {
   content: string;
   onChange: (content: string) => void;
@@ -974,6 +978,7 @@ function TextAreaEditor({
   onSubmit?: () => void;
   id?: string;
   hideMenu?: boolean;
+  stickyToolbar: boolean;
 }) {
   const testAreaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -997,7 +1002,8 @@ function TextAreaEditor({
     <>
       <div
         className={cn(
-          "flex flex-row justify-end py-1.5 px-2 pb-1 max-md:hidden sticky top-0 z-10 bg-background rounded-t-lg",
+          "flex flex-row justify-end py-1.5 px-2 pb-1 max-md:hidden bg-background rounded-t-lg",
+          stickyToolbar && "sticky top-0 z-10",
           hideMenu && "hidden",
         )}
         onMouseDown={(e) => e.preventDefault()}
@@ -1083,6 +1089,7 @@ export function MarkdownEditor({
   footer,
   id,
   hideMenu,
+  stickyToolbar = true,
 }: {
   content: string;
   onChange: (content: string) => void;
@@ -1096,6 +1103,8 @@ export function MarkdownEditor({
   footer?: React.ReactNode;
   id?: string;
   hideMenu?: boolean;
+  /** Disable in translated virtual-list rows, where sticky offsets can cover the footer. */
+  stickyToolbar?: boolean;
 }) {
   const [_autoFocus, setAutoFocus] = useState<boolean | "delay" | undefined>();
   const autoFocus = _autoFocus ?? autoFocusDefault ?? false;
@@ -1120,6 +1129,7 @@ export function MarkdownEditor({
           onBlur={onBlur}
           id={id}
           hideMenu={hideMenu}
+          stickyToolbar={stickyToolbar}
         />
       ) : (
         <TipTapEditor
@@ -1137,6 +1147,7 @@ export function MarkdownEditor({
           onBlur={onBlur}
           id={id}
           hideMenu={hideMenu}
+          stickyToolbar={stickyToolbar}
         />
       )}
       {footer}

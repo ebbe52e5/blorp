@@ -107,6 +107,7 @@ export function InlineCommentReply({
           autoFocus={autoFocus}
           placeholder={state.parent ? "Add a reply..." : "Add a comment..."}
           onSubmit={() => state.submit()}
+          stickyToolbar={false}
           footer={
             <div className="flex flex-row justify-end p-1.5 pt-0 gap-2">
               <Button
@@ -118,8 +119,8 @@ export function InlineCommentReply({
                 Cancel
               </Button>
 
-              <Button size="sm">
-                {state.comment ? "Update" : parent ? "Reply" : "Comment"}
+              <Button size="sm" type="submit">
+                {state.comment ? "Update" : state.parent ? "Reply" : "Comment"}
               </Button>
             </div>
           }

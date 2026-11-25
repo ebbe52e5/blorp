@@ -31,6 +31,83 @@ async function mockPostApis(page: Page) {
   );
 }
 
+for (const mode of ["rich text", "markdown"]) {
+  test(`desktop comment editor submits below a long article (${mode})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await seedAuth(page, {
+      instance: normalizeInstance("lemmy.world"),
+      jwt: "test-comment-jwt",
+      uuid: "test-comment-uuid",
+    });
+    await page.route("**/api/v3/site*", (route) =>
+      jsonRoute(route, SITE_WITH_USER),
+    );
+    await mockPostApis(page);
+    await page.route("**/api/v3/post*", (route) =>
+      jsonRoute(route, {
+        ...GET_POST_RES,
+        post_view: {
+          ...GET_POST_RES.post_view,
+          post: {
+            ...GET_POST_RES.post_view.post,
+            body: "A paragraph from a long article.\n\n".repeat(100),
+          },
+        },
+      }),
+    );
+    await page.route("**/api/v3/comment", (route) =>
+      jsonRoute(route, { comment_view: GET_COMMENTS_RES.comments[0] }),
+    );
+    await page.goto(postUrl("/home/"));
+    await page
+      .getByRole("button", { name: "Add a comment...", exact: true })
+      .click();
+    const form = page.locator("form").filter({
+      has: page.getByTestId("markdown-editor-content"),
+    });
+    if (mode === "markdown") {
+      await form
+        .getByTestId("markdown-editor-desktop-toolbar")
+        .getByText("Show markdown editor", { exact: true })
+        .click();
+      await page.locator("form textarea").fill("hello world");
+    } else {
+      await form.locator('[contenteditable="true"]').fill("hello world");
+    }
+    const activeForm = page.locator("form").filter({
+      has: page.getByText("Cancel", { exact: true }),
+    });
+    const submit = activeForm.getByText("Comment", { exact: true });
+    // Visibility alone passes when the sticky formatting toolbar covers the button.
+    await expect(submit).toBeInViewport();
+    await expect(
+      submit.evaluate((button) => {
+        const rect = button.getBoundingClientRect();
+        return button.contains(
+          document.elementFromPoint(
+            rect.x + rect.width / 2,
+            rect.y + rect.height / 2,
+          ),
+        );
+      }),
+    ).resolves.toBe(true);
+    const [request] = await Promise.all([
+      page.waitForRequest(
+        (request) =>
+          request.url().endsWith("/api/v3/comment") &&
+          request.method() === "POST",
+      ),
+      submit.click(),
+    ]);
+    expect(request.postDataJSON()).toMatchObject({
+      post_id: 23863920,
+      content: "hello world",
+    });
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Breadth: post page is reachable by logged-out users on every tab
 // ---------------------------------------------------------------------------
