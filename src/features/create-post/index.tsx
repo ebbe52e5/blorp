@@ -20,7 +20,7 @@ import {
   useUploadImageMutation,
 } from "../../queries";
 import { supportsPollCreation } from "../../apis/support";
-import { Forms, Handle } from "../../apis/api-blueprint";
+import { Forms, Handle, Schemas } from "../../apis/api-blueprint";
 import _ from "lodash";
 import {
   IonButton,
@@ -321,16 +321,16 @@ function CreatePostInner() {
     !useCanPostInCommunity(draft.communityHandle ?? undefined) && !isEdit;
   // Lemmy only lets accepted followers post in a private community, and
   // answers anyone else with a bare not_found. Only known once the community
-  // was fetched with the viewer's follow state.
+  // was fetched with the viewer's follow state, which is missing when the
+  // viewer never followed it.
   const communityView = community?.communityView;
   const followState =
     communityView?.optimisticSubscribed ?? communityView?.subscribed;
   const awaitingApproval =
     !isEdit &&
     communityView?.visibility === "private" &&
-    !!followState &&
     followState !== "Subscribed"
-      ? followState
+      ? (followState ?? "NotSubscribed")
       : null;
   const flairs = useFlairs(community?.flairs?.map((f) => f.id));
   const flairLookup = useFlairLookup(flairs);
@@ -552,7 +552,7 @@ function CreatePostInner() {
                 )}
                 {!isEdit && <FaChevronDown className="text-brand" />}
               </button>
-              {postingRestricted && (
+              {postingRestricted && !awaitingApproval && (
                 <p className="text-sm text-destructive">
                   Only moderators can post in this community.
                 </p>
@@ -1012,7 +1012,8 @@ const ChooseCommunityMemoed = memo(function ChooseCommunity({
     data.unshift("Selected", selectedCommunity);
   }
 
-  // Hide communities that only let their moderators post, unless we're one.
+  // Hide private communities we haven't been accepted into, and ones that only
+  // let their moderators post, unless we're one.
   // Recent entries are snapshots, so prefer the cached community when there is
   // one. The selected community stays, and the form explains why it can't post.
   const moderates = useMyModerates();
@@ -1023,18 +1024,16 @@ const ChooseCommunityMemoed = memo(function ChooseCommunity({
     if (typeof item === "string" || item === selectedCommunity) {
       return true;
     }
-    const community =
+    const community: Pick<Schemas.Community, "handle"> &
+      Partial<
+        Pick<
+          Schemas.Community,
+          "postingRestrictedToMods" | "visibility" | "subscribed"
+        >
+      > =
       listedCommunities?.find((c) => c.communityView.handle === item.handle)
         ?.communityView ?? item;
-    return !isPostingRestrictedFor(
-      {
-        handle: item.handle,
-        postingRestrictedToMods:
-          "postingRestrictedToMods" in community &&
-          community.postingRestrictedToMods === true,
-      },
-      moderates,
-    );
+    return !isPostingRestrictedFor(community, moderates);
   });
   // Drop section headings that no longer have communities under them
   data = data.filter(

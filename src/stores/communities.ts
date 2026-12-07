@@ -234,14 +234,24 @@ export function useCommunitiesFromStore(communityHandle?: string[]) {
 }
 
 /**
- * Whether a community only lets its moderators post and the account isn't
- * one of them. Lemmy checks this when creating a post, and admins aren't
- * exempt. Backends that don't report the setting never restrict.
+ * Whether the account can't post in a community: either it's private and the
+ * account's follow hasn't been accepted, or only its moderators can post and
+ * the account isn't one of them. Lemmy checks both when creating a post, and
+ * admins aren't exempt. Backends that don't report a setting never restrict.
  */
 export function isPostingRestrictedFor(
-  community: Pick<Schemas.Community, "handle" | "postingRestrictedToMods">,
+  community: Pick<
+    Schemas.Community,
+    "handle" | "postingRestrictedToMods" | "visibility" | "subscribed"
+  >,
   moderates: readonly string[] | null | undefined,
 ) {
+  if (
+    community.visibility === "private" &&
+    community.subscribed !== "Subscribed"
+  ) {
+    return true;
+  }
   return (
     !!community.postingRestrictedToMods &&
     !(moderates ?? []).includes(community.handle)

@@ -281,4 +281,45 @@ describe("isPostingRestrictedFor", () => {
     ).toBe(false);
     expect(isPostingRestrictedFor({ handle }, [])).toBe(false);
   });
+
+  test("restricts private communities until the follow is accepted", () => {
+    const visibility = "private" as const;
+    // No follow at all, so Lemmy sends no follow state
+    expect(isPostingRestrictedFor({ handle, visibility }, [])).toBe(true);
+    expect(
+      isPostingRestrictedFor({ handle, visibility, subscribed: "Pending" }, []),
+    ).toBe(true);
+    expect(
+      isPostingRestrictedFor(
+        { handle, visibility, subscribed: "NotSubscribed" },
+        [handle],
+      ),
+    ).toBe(true);
+    expect(
+      isPostingRestrictedFor(
+        { handle, visibility, subscribed: "Subscribed" },
+        [],
+      ),
+    ).toBe(false);
+  });
+
+  test("still applies the mods-only setting to accepted followers", () => {
+    expect(
+      isPostingRestrictedFor(
+        {
+          handle,
+          visibility: "private",
+          subscribed: "Subscribed",
+          postingRestrictedToMods: true,
+        },
+        [],
+      ),
+    ).toBe(true);
+  });
+
+  test("doesn't need a follow in public communities", () => {
+    expect(isPostingRestrictedFor({ handle, visibility: "public" }, [])).toBe(
+      false,
+    );
+  });
 });
