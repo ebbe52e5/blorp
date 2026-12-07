@@ -61,10 +61,11 @@ import { getAccountActorId, useAuth } from "../../stores/auth";
 import { Sidebar, SidebarContent } from "../../components/sidebar";
 import {
   isPostingRestrictedFor,
+  needsToJoinBeforePosting,
   useCanPostInCommunity,
   useCommunitiesFromStore,
   useCommunityFromStore,
-  useMyModerates,
+  usePostingPermissions,
 } from "../../stores/communities";
 import { ToolbarButtons } from "../../components/toolbar/toolbar-buttons";
 import { MultiSelect } from "../../components/ui/multi-select";
@@ -319,17 +320,22 @@ function CreatePostInner() {
   // Edits aren't restricted, only new posts
   const postingRestricted =
     !useCanPostInCommunity(draft.communityHandle ?? undefined) && !isEdit;
-  // Lemmy only lets accepted followers post in a private community, and
-  // answers anyone else with a bare not_found. Only known once the community
-  // was fetched with the viewer's follow state, which is missing when the
-  // viewer never followed it.
+  // Lemmy only lets accepted followers post in a private community (and the
+  // zhifou.io Lemmy fork in any community), and answers a private community's
+  // outsiders with a bare not_found. Only known once the community was fetched
+  // with the viewer's follow state, which is missing when the viewer never
+  // followed it.
   const communityView = community?.communityView;
+  const postingPermissions = usePostingPermissions();
   const followState =
     communityView?.optimisticSubscribed ?? communityView?.subscribed;
-  const awaitingApproval =
+  const mustJoinFirst =
     !isEdit &&
-    communityView?.visibility === "private" &&
-    followState !== "Subscribed"
+    !!communityView &&
+    needsToJoinBeforePosting(
+      { ...communityView, subscribed: followState },
+      postingPermissions,
+    )
       ? (followState ?? "NotSubscribed")
       : null;
   const flairs = useFlairs(community?.flairs?.map((f) => f.id));
@@ -478,7 +484,7 @@ function CreatePostInner() {
         !draft.communityHandle ||
         (isEdit && !canEdit) ||
         postingRestricted ||
-        !!awaitingApproval ||
+        !!mustJoinFirst ||
         bodyTooLong ||
         (draft.type === "poll" &&
           (software === "lemmy" || communitySoftware === "lemmy"))
@@ -552,16 +558,18 @@ function CreatePostInner() {
                 )}
                 {!isEdit && <FaChevronDown className="text-brand" />}
               </button>
-              {postingRestricted && !awaitingApproval && (
+              {postingRestricted && !mustJoinFirst && (
                 <p className="text-sm text-destructive">
                   Only moderators can post in this community.
                 </p>
               )}
-              {awaitingApproval && (
+              {mustJoinFirst && (
                 <p className="text-sm text-destructive">
-                  {awaitingApproval === "Pending"
-                    ? "Your request to join this private community is waiting for a moderator's approval. You can post once it's approved."
-                    : "This is a private community. Join it and wait for a moderator to approve you before posting."}
+                  {mustJoinFirst === "Pending"
+                    ? "Your request to join this community hasn't been accepted yet. You can post once it is."
+                    : communityView?.visibility === "private"
+                      ? "This is a private community. Join it and wait for a moderator to approve you before posting."
+                      : "Join this community before posting in it."}
                 </p>
               )}
 
@@ -1012,11 +1020,11 @@ const ChooseCommunityMemoed = memo(function ChooseCommunity({
     data.unshift("Selected", selectedCommunity);
   }
 
-  // Hide private communities we haven't been accepted into, and ones that only
-  // let their moderators post, unless we're one.
+  // Hide communities we'd have to join first, and ones that only let their
+  // moderators post, unless we're one.
   // Recent entries are snapshots, so prefer the cached community when there is
   // one. The selected community stays, and the form explains why it can't post.
-  const moderates = useMyModerates();
+  const postingPermissions = usePostingPermissions();
   const listedCommunities = useCommunitiesFromStore(
     data.flatMap((item) => (typeof item === "string" ? [] : [item.handle])),
   );
@@ -1033,7 +1041,7 @@ const ChooseCommunityMemoed = memo(function ChooseCommunity({
       > =
       listedCommunities?.find((c) => c.communityView.handle === item.handle)
         ?.communityView ?? item;
-    return !isPostingRestrictedFor(community, moderates);
+    return !isPostingRestrictedFor(community, postingPermissions);
   });
   // Drop section headings that no longer have communities under them
   data = data.filter(

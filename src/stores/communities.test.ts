@@ -257,48 +257,67 @@ describe("persisted state snapshot", () => {
 
 describe("isPostingRestrictedFor", () => {
   const handle = "cats@lemmy.example" as const;
+  const stock = { moderates: [], isAdmin: false, mustJoinToPost: false };
+  const fork = { ...stock, mustJoinToPost: true };
 
   test("restricts communities where only mods can post", () => {
     expect(
-      isPostingRestrictedFor({ handle, postingRestrictedToMods: true }, []),
+      isPostingRestrictedFor({ handle, postingRestrictedToMods: true }, stock),
     ).toBe(true);
     expect(
-      isPostingRestrictedFor({ handle, postingRestrictedToMods: true }, null),
+      isPostingRestrictedFor(
+        { handle, postingRestrictedToMods: true },
+        { ...stock, moderates: null },
+      ),
     ).toBe(true);
   });
 
   test("lets the community's moderators post", () => {
     expect(
-      isPostingRestrictedFor({ handle, postingRestrictedToMods: true }, [
-        handle,
-      ]),
+      isPostingRestrictedFor(
+        { handle, postingRestrictedToMods: true },
+        { ...stock, moderates: [handle] },
+      ),
     ).toBe(false);
+  });
+
+  test("doesn't exempt admins from the mods-only setting", () => {
+    expect(
+      isPostingRestrictedFor(
+        { handle, postingRestrictedToMods: true, subscribed: "Subscribed" },
+        { ...fork, isAdmin: true },
+      ),
+    ).toBe(true);
   });
 
   test("doesn't restrict when the setting is off or unknown", () => {
     expect(
-      isPostingRestrictedFor({ handle, postingRestrictedToMods: false }, []),
+      isPostingRestrictedFor({ handle, postingRestrictedToMods: false }, stock),
     ).toBe(false);
-    expect(isPostingRestrictedFor({ handle }, [])).toBe(false);
+    expect(isPostingRestrictedFor({ handle }, stock)).toBe(false);
   });
 
   test("restricts private communities until the follow is accepted", () => {
     const visibility = "private" as const;
     // No follow at all, so Lemmy sends no follow state
-    expect(isPostingRestrictedFor({ handle, visibility }, [])).toBe(true);
+    expect(isPostingRestrictedFor({ handle, visibility }, stock)).toBe(true);
     expect(
-      isPostingRestrictedFor({ handle, visibility, subscribed: "Pending" }, []),
+      isPostingRestrictedFor(
+        { handle, visibility, subscribed: "Pending" },
+        stock,
+      ),
     ).toBe(true);
+    // Not even moderators or admins are exempt
     expect(
       isPostingRestrictedFor(
         { handle, visibility, subscribed: "NotSubscribed" },
-        [handle],
+        { moderates: [handle], isAdmin: true, mustJoinToPost: true },
       ),
     ).toBe(true);
     expect(
       isPostingRestrictedFor(
         { handle, visibility, subscribed: "Subscribed" },
-        [],
+        stock,
       ),
     ).toBe(false);
   });
@@ -312,13 +331,40 @@ describe("isPostingRestrictedFor", () => {
           subscribed: "Subscribed",
           postingRestrictedToMods: true,
         },
-        [],
+        stock,
       ),
     ).toBe(true);
   });
 
-  test("doesn't need a follow in public communities", () => {
-    expect(isPostingRestrictedFor({ handle, visibility: "public" }, [])).toBe(
+  test("stock Lemmy doesn't need a follow in public communities", () => {
+    expect(
+      isPostingRestrictedFor({ handle, visibility: "public" }, stock),
+    ).toBe(false);
+  });
+
+  test("the fork needs a follow in public communities too", () => {
+    const visibility = "public" as const;
+    expect(isPostingRestrictedFor({ handle, visibility }, fork)).toBe(true);
+    expect(
+      isPostingRestrictedFor(
+        { handle, visibility, subscribed: "Pending" },
+        fork,
+      ),
+    ).toBe(true);
+    expect(
+      isPostingRestrictedFor(
+        { handle, visibility, subscribed: "Subscribed" },
+        fork,
+      ),
+    ).toBe(false);
+  });
+
+  test("the fork lets moderators and admins post without joining", () => {
+    const community = { handle, visibility: "public" as const };
+    expect(
+      isPostingRestrictedFor(community, { ...fork, moderates: [handle] }),
+    ).toBe(false);
+    expect(isPostingRestrictedFor(community, { ...fork, isAdmin: true })).toBe(
       false,
     );
   });

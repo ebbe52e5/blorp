@@ -11,7 +11,7 @@ import { useEvent, useUrlSearchState } from "../../hooks";
 import { useRecentCommunitiesStore } from "@/src/stores/recent-communities";
 import {
   isPostingRestrictedFor,
-  useMyModerates,
+  usePostingPermissions,
 } from "@/src/stores/communities";
 import { useCallback, useState } from "react";
 import { createContext } from "use-context-selector";
@@ -42,12 +42,11 @@ export function useDraftIdUrlParam() {
 }
 
 export function useDraftFromUrl() {
-  // New drafts start in the most recent community we can post in, skipping
-  // ones where only their moderators can post
+  // New drafts start in the most recent community we can post in
   const recentlyVisited = useRecentCommunitiesStore((s) => s.recentlyVisited);
-  const moderates = useMyModerates();
+  const postingPermissions = usePostingPermissions();
   const mostRecentCommunity = recentlyVisited.find(
-    (community) => !isPostingRestrictedFor(community, moderates),
+    (community) => !isPostingRestrictedFor(community, postingPermissions),
   );
 
   const idUrlParam = useDraftIdUrlParam();

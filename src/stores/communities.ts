@@ -3,7 +3,14 @@ import { persist } from "zustand/middleware";
 import { createStorage, sync } from "./storage";
 import _ from "lodash";
 import { MAX_CACHE_MS } from "./config";
-import { Account, CachePrefixer, getAccountSite, useAuth } from "./auth";
+import {
+  Account,
+  CachePrefixer,
+  accountIsAdmin,
+  getAccountSite,
+  useAuth,
+} from "./auth";
+import { useMemo } from "react";
 import {
   Handle,
   Schemas,
@@ -233,38 +240,73 @@ export function useCommunitiesFromStore(communityHandle?: string[]) {
   );
 }
 
+export type PostingPermissions = {
+  /** Handles of the communities the account moderates */
+  moderates: readonly string[] | null | undefined;
+  isAdmin: boolean;
+  /**
+   * The zhifou.io Lemmy fork only lets accepted followers, moderators and
+   * admins post, in public communities too
+   */
+  mustJoinToPost: boolean;
+};
+
+export function needsToJoinBeforePosting(
+  community: Pick<Schemas.Community, "handle" | "visibility" | "subscribed">,
+  { moderates, isAdmin, mustJoinToPost }: PostingPermissions,
+) {
+  if (community.subscribed === "Subscribed") {
+    return false;
+  }
+  // Lemmy doesn't exempt anyone from this one
+  if (community.visibility === "private") {
+    return true;
+  }
+  return (
+    mustJoinToPost && !isAdmin && !(moderates ?? []).includes(community.handle)
+  );
+}
+
 /**
- * Whether the account can't post in a community: either it's private and the
- * account's follow hasn't been accepted, or only its moderators can post and
- * the account isn't one of them. Lemmy checks both when creating a post, and
- * admins aren't exempt. Backends that don't report a setting never restrict.
+ * Whether the account can't post in a community: it has to join first, or
+ * only the community's moderators can post and the account isn't one of them.
+ * Lemmy checks both when creating a post, and admins aren't exempt from the
+ * mods-only setting. Backends that don't report a setting never restrict.
  */
 export function isPostingRestrictedFor(
   community: Pick<
     Schemas.Community,
     "handle" | "postingRestrictedToMods" | "visibility" | "subscribed"
   >,
-  moderates: readonly string[] | null | undefined,
+  permissions: PostingPermissions,
 ) {
-  if (
-    community.visibility === "private" &&
-    community.subscribed !== "Subscribed"
-  ) {
+  if (needsToJoinBeforePosting(community, permissions)) {
     return true;
   }
   return (
     !!community.postingRestrictedToMods &&
-    !(moderates ?? []).includes(community.handle)
+    !(permissions.moderates ?? []).includes(community.handle)
   );
 }
 
-/** The communities the selected account moderates */
-export function useMyModerates() {
-  return useAuth((s) => getAccountSite(s.getSelectedAccount())?.moderates);
+/** What the selected account is allowed to post */
+export function usePostingPermissions(): PostingPermissions {
+  const moderates = useAuth(
+    (s) => getAccountSite(s.getSelectedAccount())?.moderates,
+  );
+  const isAdmin = useAuth((s) => accountIsAdmin(s.getSelectedAccount()));
+  // The zhifou.io Lemmy fork is signaled by it sending follower counts
+  const mustJoinToPost = useAuth((s) =>
+    _.isNumber(getAccountSite(s.getSelectedAccount())?.me?.followerCount),
+  );
+  return useMemo(
+    () => ({ moderates, isAdmin, mustJoinToPost }),
+    [moderates, isAdmin, mustJoinToPost],
+  );
 }
 
 export function useCanPostInCommunity(communityHandle?: Handle) {
   const community = useCommunityFromStore(communityHandle)?.communityView;
-  const moderates = useMyModerates();
-  return !community || !isPostingRestrictedFor(community, moderates);
+  const permissions = usePostingPermissions();
+  return !community || !isPostingRestrictedFor(community, permissions);
 }
