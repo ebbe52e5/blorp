@@ -20,6 +20,8 @@ export function CommunityJoinButton({ communityHandle, ...props }: Props) {
   const data = useCommunityFromStore(communityHandle);
   const subscribed =
     data?.communityView.optimisticSubscribed ?? data?.communityView.subscribed;
+  // Lemmy sends no follow state for communities the account never followed
+  const shouldFollow = subscribed !== "Subscribed" && subscribed !== "Pending";
 
   // Show "Pending" text only after the mutation has settled and the server
   // still reports a pending state (e.g. waiting for federation or approval).
@@ -41,13 +43,10 @@ export function CommunityJoinButton({ communityHandle, ...props }: Props) {
     <LoadingButton
       size="sm"
       loading={follow.isPending}
-      variant={subscribed === "NotSubscribed" ? "default" : "outline"}
+      variant={shouldFollow ? "default" : "outline"}
       {...props}
       onClick={async () => {
         if (communityView) {
-          const shouldFollow =
-            subscribed !== "Subscribed" && subscribed !== "Pending";
-
           if (!shouldFollow) {
             const deferred = new Deferred();
             alrt({
