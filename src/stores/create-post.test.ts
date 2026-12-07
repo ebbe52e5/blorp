@@ -143,6 +143,43 @@ describe("nsfw round trip", () => {
   );
 });
 
+describe("video media post", () => {
+  const VIDEO_URL = "https://zhifou.io/pictrs/image/0c7e6f0a.webm";
+  const base: Draft = {
+    type: "media",
+    createdAt: Date.now(),
+    title: "Video post",
+    communityHandle: "test@example.com",
+    apId: "https://example.com/post/1",
+  };
+
+  test.each([
+    ["create", draftToCreatePostData],
+    ["edit", draftToEditPostData],
+  ] as const)("%s keeps the video as url without a thumbnail", (_, toData) => {
+    const data = toData({ ...base, url: VIDEO_URL });
+    expect(data.url).toBe(VIDEO_URL);
+    expect(data.thumbnailUrl).toBeNull();
+  });
+
+  test("an uploaded image replaces an earlier video", () => {
+    const data = draftToCreatePostData({
+      ...base,
+      url: VIDEO_URL,
+      thumbnailUrl: "https://zhifou.io/pictrs/image/a.png",
+    });
+    expect(data.url).toBe("https://zhifou.io/pictrs/image/a.png");
+  });
+
+  test("drops a non-video url left over from a link post", () => {
+    const data = draftToCreatePostData({
+      ...base,
+      url: "https://example.com/article",
+    });
+    expect(data.url).toBeNull();
+  });
+});
+
 describe("alt text", () => {
   const ALT = "A cat on a windowsill";
 

@@ -62,6 +62,7 @@ import { ensureValue, isErrorLike, isNotNil } from "../lib/utils";
 import { voteQueue, voteVerb } from "../lib/voting";
 import { normalizeInstance } from "../normalize-instance";
 import { compressImage } from "../lib/image";
+import { assertVideoDurationAllowed, isVideoFile } from "../lib/video";
 import { useFlairsStore } from "@/src/stores/flairs";
 import { confetti } from "@/src/lib/confetti";
 import { resolveRoute, useHistory } from "@/src/routing";
@@ -3857,11 +3858,16 @@ export function useUploadImageMutation() {
   const { api } = useApiClients();
   return useMutation({
     mutationFn: async ({ image }: Forms.UploadImage) => {
+      if (isVideoFile(image)) {
+        await assertVideoDurationAllowed(image);
+        return await (await api).uploadImage({ image });
+      }
       const compressedImg = await compressImage(image);
       const res = await (await api).uploadImage({ image: compressedImg });
       return res;
     },
-    onMutate: () => toast.loading("Uploading image"),
+    onMutate: ({ image }) =>
+      toast.loading(isVideoFile(image) ? "Uploading video" : "Uploading image"),
     onError: (err, _, toastId) => {
       // TOOD: find a way to determin if the request
       // failed because the image was too large

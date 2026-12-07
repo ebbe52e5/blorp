@@ -28,6 +28,7 @@ import markdownitSub from "markdown-it-sub";
 // @ts-expect-error pkg doesn't have types
 import markdownitSup from "markdown-it-sup";
 import { ErrorBoundary } from "react-error-boundary";
+import { isVideoUrl } from "@/src/lib/video";
 
 const COMMUNITY_BANG =
   /^!([A-Za-z0-9_-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})$/;
@@ -121,6 +122,28 @@ function AudioPlayer({ src, label }: { src: string; label: string | null }) {
   );
 }
 
+// Links to video files, and images with a video src (lemmy-ui inserts
+// uploaded videos as images), render as an inline player
+function VideoPlayer({ src, label }: { src: string; label: string | null }) {
+  const { insideLink } = useContext(Context);
+  if (insideLink) {
+    return <span className="underline">{label ?? src}</span>;
+  }
+  return (
+    <span className="block my-2">
+      <video
+        controls
+        playsInline
+        preload="metadata"
+        src={src}
+        aria-label={label ?? undefined}
+        title={label ?? undefined}
+        className="w-full max-w-md max-h-[70vh] rounded-md bg-black"
+      />
+    </span>
+  );
+}
+
 function Image(
   props: DetailedHTMLProps<
     ImgHTMLAttributes<HTMLImageElement>,
@@ -129,6 +152,9 @@ function Image(
 ) {
   const linkCtx = useLinkContext();
   const { hideAltTooltip } = useContext(Context);
+  if (props.src && isVideoUrl(props.src)) {
+    return <VideoPlayer src={props.src} label={props.alt || null} />;
+  }
   if (props.src) {
     return (
       <span className="relative inline-block">
@@ -205,6 +231,10 @@ const options: (
 
       if (AUDIO_URL.test(href)) {
         return <AudioPlayer src={href} label={textContent} />;
+      }
+
+      if (isVideoUrl(href)) {
+        return <VideoPlayer src={href} label={textContent} />;
       }
 
       if (href.startsWith("/")) {

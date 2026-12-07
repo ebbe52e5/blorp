@@ -43,6 +43,11 @@ import { UserDropdown } from "../../components/nav";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Label } from "@/src/components/ui/label";
 import { cn, isNotNil } from "../../lib/utils";
+import {
+  isVideoFile,
+  isVideoUrl,
+  MAX_VIDEO_DURATION_SECONDS,
+} from "../../lib/video";
 import dayjs from "dayjs";
 import localizedFormat from "dayjs/plugin/localizedFormat";
 import { Link } from "@/src/routing/index";
@@ -385,18 +390,28 @@ function CreatePostInner() {
   };
 
   const uploadImage = useUploadImageMutation();
+  // A link post's upload is its thumbnail, which can't be a video
+  const acceptsVideo = draft.type === "media";
+  const mediaVideoUrl =
+    draft.type === "media" &&
+    !draft.thumbnailUrl &&
+    draft.url &&
+    isVideoUrl(draft.url)
+      ? draft.url
+      : null;
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    accept: {
-      "image/*": [],
-    },
+    accept: acceptsVideo ? { "image/*": [], "video/*": [] } : { "image/*": [] },
     onDrop: (files) => {
-      if (files[0]) {
+      const file = files[0];
+      if (file) {
         uploadImage
-          .mutateAsync({ image: files[0] })
+          .mutateAsync({ image: file })
           .then((res) => {
-            patchDraft({
-              thumbnailUrl: res.url,
-            });
+            patchDraft(
+              isVideoFile(file)
+                ? { url: res.url, thumbnailUrl: undefined }
+                : { thumbnailUrl: res.url },
+            );
           })
           .catch((err) => console.log(err));
       }
@@ -702,7 +717,9 @@ function CreatePostInner() {
 
               {(draft.type === "media" || draft.type === "link") && (
                 <div className="gap-2 flex flex-col">
-                  <Label htmlFor={`${id}-media`}>Image</Label>
+                  <Label htmlFor={`${id}-media`}>
+                    {acceptsVideo ? "Image or video" : "Image"}
+                  </Label>
                   <div
                     {...getRootProps()}
                     className={cn(
@@ -718,6 +735,17 @@ function CreatePostInner() {
                         className="h-40 rounded-md"
                       />
                     )}
+                    {mediaVideoUrl && !uploadImage.isPending && (
+                      <video
+                        src={mediaVideoUrl}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        className="h-40 rounded-md"
+                        // Keep the controls from opening the file picker
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    )}
                     {uploadImage.isPending && (
                       <Skeleton className="h-40 aspect-square flex items-center justify-center">
                         <FaRegImage className="text-muted-foreground text-4xl" />
@@ -727,28 +755,31 @@ function CreatePostInner() {
                       <p>Drop the files here ...</p>
                     ) : (
                       <p className="text-muted-foreground">
-                        Drop or upload image here
-                        {draft.thumbnailUrl && " to replace"}
+                        {acceptsVideo
+                          ? `Drop or upload an image or a video (up to ${MAX_VIDEO_DURATION_SECONDS / 60} minutes) here`
+                          : "Drop or upload image here"}
+                        {(draft.thumbnailUrl || mediaVideoUrl) && " to replace"}
                       </p>
                     )}
                   </div>
-                  {(draft.type === "media" || !!draft.thumbnailUrl) && (
-                    <>
-                      <Label htmlFor={`${id}-alt-text`}>Alt text</Label>
-                      <Input
-                        wrapperClassName={NO_FOCUS_RING}
-                        id={`${id}-alt-text`}
-                        data-testid="create-post-alt-text"
-                        placeholder="Describe the image for screen readers"
-                        value={draft.altText ?? ""}
-                        onChange={(e) =>
-                          patchDraft({
-                            altText: e.target.value || null,
-                          })
-                        }
-                      />
-                    </>
-                  )}
+                  {!mediaVideoUrl &&
+                    (draft.type === "media" || !!draft.thumbnailUrl) && (
+                      <>
+                        <Label htmlFor={`${id}-alt-text`}>Alt text</Label>
+                        <Input
+                          wrapperClassName={NO_FOCUS_RING}
+                          id={`${id}-alt-text`}
+                          data-testid="create-post-alt-text"
+                          placeholder="Describe the image for screen readers"
+                          value={draft.altText ?? ""}
+                          onChange={(e) =>
+                            patchDraft({
+                              altText: e.target.value || null,
+                            })
+                          }
+                        />
+                      </>
+                    )}
                 </div>
               )}
 

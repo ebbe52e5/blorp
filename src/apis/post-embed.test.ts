@@ -228,6 +228,9 @@ describe("video", () => {
   describe("via url", () => {
     test.each([
       ["https://example.com/clip.mp4"],
+      ["https://example.com/clip.webm"],
+      ["https://example.com/clip.mov"],
+      ["https://example.com/pictrs/image/0c7e6f0a-clip.webm"],
       ["https://example.com/stream.m3u8"],
       ["https://example.com/clip.gifv"],
     ])("%s → video, embedUrl set to embedVideoUrl", (url) => {

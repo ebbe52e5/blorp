@@ -13,6 +13,7 @@ import {
 } from "../apis/api-blueprint";
 import { isNotNil } from "../lib/utils";
 import { isTest } from "../lib/device";
+import { isVideoUrl } from "../lib/video";
 import { useMemo } from "react";
 import { getFlairLookup } from "../apis/utils";
 import { mergeCacheObject } from "./utils";
@@ -121,6 +122,21 @@ export function postToDraft(
   };
 }
 
+/**
+ * An uploaded image is both the post's url and its thumbnail. An uploaded
+ * video is only the url: Lemmy would store it as the thumbnail otherwise,
+ * which renders as a broken image in feeds and on federated instances.
+ */
+function mediaPostUrl(post: {
+  url?: string | null;
+  thumbnailUrl?: string | null;
+}) {
+  if (post.thumbnailUrl) {
+    return post.thumbnailUrl;
+  }
+  return post.url && isVideoUrl(post.url) ? post.url : null;
+}
+
 export function draftToEditPostData(draft: Draft): Forms.EditPost {
   const { title, apId, communityHandle } = draft;
   if (!title) {
@@ -150,7 +166,7 @@ export function draftToEditPostData(draft: Draft): Forms.EditPost {
       post.altText = null;
       break;
     case "media":
-      post.url = post.thumbnailUrl;
+      post.url = mediaPostUrl(post);
       break;
     case "poll":
       // PieFed will drop poll if url exists
@@ -206,7 +222,7 @@ export function draftToCreatePostData(draft: Draft): Forms.CreatePost {
       post.altText = null;
       break;
     case "media":
-      post.url = post.thumbnailUrl;
+      post.url = mediaPostUrl(post);
       break;
     case "poll":
       // PieFed will drop poll if url exists

@@ -98,6 +98,8 @@ export function getEmbedFromUrl(
 
   if (
     stripped.endsWith(".mp4") ||
+    stripped.endsWith(".webm") ||
+    stripped.endsWith(".mov") ||
     stripped.endsWith(".m3u8") ||
     stripped.endsWith(".gifv")
   ) {

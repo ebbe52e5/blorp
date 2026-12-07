@@ -88,3 +88,40 @@ describe("MarkdownRenderer audio links", () => {
     expect(container.textContent).toContain("钢琴小回旋曲");
   });
 });
+
+describe("MarkdownRenderer video", () => {
+  const VIDEO_URL = "https://zhifou.io/pictrs/image/0c7e6f0a.webm";
+
+  test("renders a link to a video as a video player", () => {
+    const container = renderMarkdown(`[Video](${VIDEO_URL})`);
+    const video = container.querySelector("video");
+    expect(video).not.toBeNull();
+    expect(video!.hasAttribute("controls")).toBe(true);
+    expect(video!.getAttribute("src")).toBe(VIDEO_URL);
+    expect(container.querySelector("a")).toBeNull();
+  });
+
+  test("renders an image with a video src as a video player", () => {
+    const container = renderMarkdown(`![](${VIDEO_URL})`);
+    expect(container.querySelector("video")?.getAttribute("src")).toBe(
+      VIDEO_URL,
+    );
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  test("keeps other images as images", () => {
+    // Disabled links keep the lightbox link from needing a router
+    const container = renderMarkdown(
+      "![](https://zhifou.io/pictrs/image/a.png)",
+      true,
+    );
+    expect(container.querySelector("video")).toBeNull();
+    expect(container.querySelector("img")).not.toBeNull();
+  });
+
+  test("shows only the label when links are disabled", () => {
+    const container = renderMarkdown(`[Video](${VIDEO_URL})`, true);
+    expect(container.querySelector("video")).toBeNull();
+    expect(container.textContent).toContain("Video");
+  });
+});

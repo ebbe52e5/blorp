@@ -40,6 +40,7 @@ import { CodeBlockEditor, lowlight } from "./code-block";
 import { useSettingsStore } from "@/src/stores/settings";
 import { IoLogoMarkdown, IoDocumentText, IoLink } from "react-icons/io5";
 import { useUploadImageMutation } from "@/src/queries";
+import { isVideoFile } from "@/src/lib/video";
 import { LuImageUp } from "react-icons/lu";
 import { useIonAlert } from "@ionic/react";
 import { Deferred } from "@/src/lib/deferred";
@@ -284,6 +285,20 @@ const linkSchema = z.object({
   url: z.string(),
 });
 
+/**
+ * Videos go in as links, which the markdown renderer turns into players. An
+ * image node would show a broken image here and in other Lemmy clients.
+ */
+function uploadedMediaContent(file: File, url: string) {
+  return isVideoFile(file)
+    ? {
+        type: "text",
+        text: "Video",
+        marks: [{ type: "link", attrs: { href: url } }],
+      }
+    : { type: "image", attrs: { src: url } };
+}
+
 function IconFileInput({ onFiles }: { onFiles: (file: File[]) => void }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -292,7 +307,7 @@ function IconFileInput({ onFiles }: { onFiles: (file: File[]) => void }) {
       <input
         type="file"
         ref={fileInputRef}
-        accept="image/*"
+        accept="image/*,video/*"
         multiple
         className="hidden"
         onChange={(event) => {
@@ -703,8 +718,8 @@ function TipTapEditor({
   const shouldHideMenu = hideMenu && !isActionMenuOpen;
 
   const handleFile = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      throw new Error("only images can be uploaded");
+    if (!file.type.startsWith("image/") && !isVideoFile(file)) {
+      throw new Error("only images and videos can be uploaded");
     }
     return uploadImage.mutateAsync({
       image: file,
@@ -764,19 +779,21 @@ function TipTapEditor({
               const { schema, tr, selection } = view.state;
               const { from } = selection;
 
-              if (schema.nodes["image"] && schema.nodes["hardBreak"]) {
-                const imageNode = schema.nodes["image"].create({ src: url });
+              if (url && schema.nodes["hardBreak"]) {
+                const mediaNode = schema.nodeFromJSON(
+                  uploadedMediaContent(file, url),
+                );
                 const hardBreak = schema.nodes["hardBreak"].create();
                 const transaction = tr
                   .insert(from, hardBreak)
-                  .insert(from + hardBreak.nodeSize, imageNode)
+                  .insert(from + hardBreak.nodeSize, mediaNode)
                   .insert(
-                    from + hardBreak.nodeSize + imageNode.nodeSize,
+                    from + hardBreak.nodeSize + mediaNode.nodeSize,
                     hardBreak.copy(),
                   );
                 view.dispatch(transaction);
               } else {
-                console.error("Image node is not defined in the schema");
+                console.error("Failed to insert pasted file");
               }
             });
           }
@@ -799,20 +816,22 @@ function TipTapEditor({
                 left: event.clientX,
                 top: event.clientY,
               });
-              if (schema.nodes["image"] && schema.nodes["hardBreak"]) {
+              if (url && schema.nodes["hardBreak"]) {
                 const insertPos = coordinates?.pos ?? 0;
-                const imageNode = schema.nodes["image"].create({ src: url });
+                const mediaNode = schema.nodeFromJSON(
+                  uploadedMediaContent(file, url),
+                );
                 const hardBreak = schema.nodes["hardBreak"].create();
                 const transaction = view.state.tr
                   .insert(insertPos, hardBreak)
-                  .insert(insertPos + hardBreak.nodeSize, imageNode)
+                  .insert(insertPos + hardBreak.nodeSize, mediaNode)
                   .insert(
-                    insertPos + hardBreak.nodeSize + imageNode.nodeSize,
+                    insertPos + hardBreak.nodeSize + mediaNode.nodeSize,
                     hardBreak.copy(),
                   );
                 return view.dispatch(transaction);
               } else {
-                console.error("Failed to handle dropped image");
+                console.error("Failed to handle dropped file");
               }
             });
           }
@@ -867,7 +886,7 @@ function TipTapEditor({
                     .focus()
                     .setTextSelection(to)
                     .setHardBreak()
-                    .setImage({ src: url })
+                    .insertContent(uploadedMediaContent(file, url))
                     .setHardBreak()
                     .run();
                 }
@@ -923,7 +942,7 @@ function TipTapEditor({
                     .focus()
                     .setTextSelection(to)
                     .setHardBreak()
-                    .setImage({ src: url })
+                    .insertContent(uploadedMediaContent(file, url))
                     .setHardBreak()
                     .run();
                 }
