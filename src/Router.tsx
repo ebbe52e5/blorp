@@ -67,6 +67,9 @@ const UpdateProfile = lazy(
   () => import("@/src/features/settings/update-profile-screen"),
 );
 const Invites = lazy(() => import("@/src/features/settings/invites-screen"));
+const MediaUploads = lazy(
+  () => import("@/src/features/settings/media-uploads-screen"),
+);
 const CreateCommunity = lazy(() => import("@/src/features/create-community"));
 const MultiCommunityFeedPosts = lazy(
   () => import("@/src/features/multi-community-feed-posts"),
@@ -570,6 +573,9 @@ const SETTINGS = [
   </Route>,
   <Route key="/settings/invites/:index" exact path="/settings/invites/:index">
     <Invites />
+  </Route>,
+  <Route key="/settings/media/:index" exact path="/settings/media/:index">
+    <MediaUploads />
   </Route>,
 ];
 

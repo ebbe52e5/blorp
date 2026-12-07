@@ -21,7 +21,7 @@ import {
   parseAccountInfo,
   useAuth,
 } from "@/src/stores/auth";
-import { supportsInvitations } from "@/src/apis/support";
+import { supportsInvitations, supportsMediaUploads } from "@/src/apis/support";
 import { Badge } from "@/src/components/ui/badge";
 import { ContentGutters } from "@/src/components/gutters";
 import _ from "lodash";
@@ -121,6 +121,17 @@ function AccountCard({
             Manage Blocks
             <FiChevronRight className="text-xl" />
           </SectionItem>
+
+          {supportsMediaUploads({ software, softwareVersion }) && (
+            <SectionItem
+              to={resolveRoute("/settings/media/:index", {
+                index: String(accountIndex),
+              })}
+            >
+              Uploaded images and videos
+              <FiChevronRight className="text-xl" />
+            </SectionItem>
+          )}
 
           {accountIsAdmin(account) &&
             supportsInvitations({ software, softwareVersion }) && (

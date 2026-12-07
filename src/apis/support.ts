@@ -49,6 +49,11 @@ export function supportsInvitations(software: Software) {
   return supportsCreateCommunity(software);
 }
 
+// Listing and deleting your own uploads needs the Lemmy v4 API
+export function supportsMediaUploads(software: Software) {
+  return supportsCreateCommunity(software);
+}
+
 // User tags are stored as Lemmy 1.0 person notes
 export function supportsPersonNotes(software: Software) {
   return supportsCreateCommunity(software);

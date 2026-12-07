@@ -1105,6 +1105,11 @@ export class PieFedApi
     throw Errors.NOT_IMPLEMENTED;
   }
 
+  async getMediaUploads() {
+    throw Errors.NOT_IMPLEMENTED;
+    return {} as any;
+  }
+
   async followFeed(
     form: Forms.FollowFeed,
   ): Promise<Schemas.MultiCommunityFeed> {

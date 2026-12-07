@@ -389,6 +389,11 @@ type ForkGetPersonDetailsResponse = lemmyV4.GetPersonDetailsResponse & {
 type ForkGetMultiCommunityResponse = lemmyV4.GetMultiCommunityResponse & {
   persons?: ForkPerson[];
 };
+// The zhifou.io Lemmy fork marks uploads that some content still shows, and
+// refuses to delete them. Stock Lemmy omits in_use.
+type ForkLocalImageView = lemmyV4.LocalImageView & { in_use?: boolean };
+// The fork checks every upload on the page for use, so keep pages small.
+const MEDIA_UPLOADS_PAGE_SIZE = 20;
 
 function convertCommunityTag(tag: lemmyV4.CommunityTag): Schemas.CommunityTag {
   return {
@@ -2350,6 +2355,32 @@ export class LemmyV4Api implements ApiBlueprint<lemmyV4.LemmyHttp> {
       return;
     }
     unwrapResponsData(await this.client.deleteMedia({ filename }));
+  }
+
+  async getMediaUploads(form: Forms.GetMediaUploads, options?: RequestOptions) {
+    const response = await this.client.listMedia(
+      {
+        page_cursor:
+          form.pageCursor === INIT_PAGE_TOKEN ? undefined : form.pageCursor,
+        limit: MEDIA_UPLOADS_PAGE_SIZE,
+      },
+      options,
+    );
+    const { items, next_page } = unwrapResponsData(response);
+    return {
+      uploads: items.map(
+        ({ local_image, post, in_use }: ForkLocalImageView) => ({
+          // The same url Lemmy returns for a new upload
+          url: `${this.instance}/api/v4/image/${local_image.pictrs_alias}`,
+          createdAt: local_image.published_at,
+          thumbnailForPost: post
+            ? { apId: post.ap_id, title: post.name }
+            : null,
+          inUse: in_use ?? false,
+        }),
+      ),
+      nextCursor: next_page ?? null,
+    };
   }
 
   async getCaptcha(options: RequestOptions) {

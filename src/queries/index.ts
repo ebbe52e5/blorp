@@ -3450,11 +3450,62 @@ export function useDeleteCommunityTagMutation(handle: Handle) {
   );
 }
 
-export function useDeleteImageMutation() {
-  const { api } = useApiClients();
+function useMediaUploadsKey(account?: Account) {
+  const { queryKeyPrefix } = useApiClients(account);
+  return [...queryKeyPrefix, "getMediaUploads", account?.uuid ?? null];
+}
+
+/** Images and videos this account uploaded */
+export function useMediaUploadsQuery({ account }: { account?: Account }) {
+  const { api } = useApiClients(account);
+  const queryKey = useMediaUploadsKey(account);
+  return useThrottledInfiniteQuery({
+    queryKey,
+    queryFn: async ({ pageParam, signal }) =>
+      (await api).getMediaUploads({ pageCursor: pageParam }, { signal }),
+    initialPageParam: INIT_PAGE_TOKEN,
+    getNextPageParam: (prev) => prev.nextCursor,
+    enabled: !!account?.jwt,
+  });
+}
+
+export function useDeleteImageMutation({ account }: { account?: Account }) {
+  const { api } = useApiClients(account);
+  const queryClient = useQueryClient();
+  const queryKey = useMediaUploadsKey(account);
   return useMutation({
     mutationFn: async (form: Forms.DeleteImage) =>
       (await api).deleteImage(form),
+    onMutate: ({ url }) => {
+      const prev =
+        queryClient.getQueryData<
+          InfiniteData<{ uploads: Schemas.MediaUpload[] }, unknown>
+        >(queryKey);
+      if (prev) {
+        queryClient.setQueryData(
+          queryKey,
+          produce(prev, (draft) => {
+            for (const page of draft.pages) {
+              page.uploads = page.uploads.filter((u) => u.url !== url);
+            }
+          }),
+        );
+      }
+    },
+    onSuccess: () => {
+      toast.success("Deleted");
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (err) => {
+      // Only the zhifou.io Lemmy fork sends image_in_use
+      if (err.name === "image_in_use" || err.message === "image_in_use") {
+        toast.error("This file is still in use, so it can't be deleted");
+      } else {
+        toastMutationError("Couldn't delete the file")(err);
+      }
+    },
   });
 }
 

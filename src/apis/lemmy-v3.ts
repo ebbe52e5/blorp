@@ -1249,6 +1249,11 @@ export class LemmyV3Api implements ApiBlueprint<lemmyV3.LemmyHttp> {
     throw Errors.NOT_IMPLEMENTED;
   }
 
+  async getMediaUploads() {
+    throw Errors.NOT_IMPLEMENTED;
+    return {} as any;
+  }
+
   async followFeed() {
     throw Errors.NOT_IMPLEMENTED;
     return {} as any;

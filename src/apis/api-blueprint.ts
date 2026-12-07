@@ -456,6 +456,20 @@ export const registrationApplicationSchema = z.object({
   denyReason: z.string().nullable(),
 });
 
+export const mediaUploadSchema = z.object({
+  url: z.string(),
+  createdAt: z.string(),
+  /** Set when Lemmy generated this image as a post's thumbnail */
+  thumbnailForPost: z
+    .object({
+      apId: z.string(),
+      title: z.string(),
+    })
+    .nullable(),
+  /** Some content still shows this file, so the backend won't delete it */
+  inUse: z.boolean(),
+});
+
 export const invitationSchema = z.object({
   token: z.string(),
   createdAt: z.string(),
@@ -555,6 +569,7 @@ export namespace Schemas {
     typeof registrationApplicationSchema
   >;
   export type Invitation = z.infer<typeof invitationSchema>;
+  export type MediaUpload = z.infer<typeof mediaUploadSchema>;
   export type ModlogItem = z.infer<typeof modlogItemSchema>;
 }
 
@@ -922,6 +937,10 @@ export namespace Forms {
 
   export type DeleteImage = {
     url: string;
+  };
+
+  export type GetMediaUploads = {
+    pageCursor?: string;
   };
 
   export type FollowPerson = {
@@ -1491,6 +1510,12 @@ export abstract class ApiBlueprint<C> {
   ): Promise<Schemas.UploadImageResponse>;
 
   abstract deleteImage(form: Forms.DeleteImage): Promise<void>;
+
+  /** Images and videos the logged in user uploaded */
+  abstract getMediaUploads(
+    form: Forms.GetMediaUploads,
+    options?: RequestOptions,
+  ): Promise<Paginated & { uploads: Schemas.MediaUpload[] }>;
 
   abstract getCaptcha(options: RequestOptions): Promise<Schemas.Captcha>;
 
