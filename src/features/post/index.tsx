@@ -385,7 +385,9 @@ export default function Post() {
               size="sm"
               numRightIcons={2}
             >
-              {communityHandle ?? "Loading..."}
+              {community?.communityView.title ||
+                communityHandle ||
+                "Loading..."}
             </ToolbarTitle>
           </ToolbarButtons>
           <SearchBar

@@ -37,6 +37,12 @@ test("mobile post toolbar uses a white background, black title, and pink control
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "light" });
   await mockPostApis(page);
+  await page.route("**/api/v3/community?*", (route) =>
+    jsonRoute(route, {
+      community_view: GET_POST_RES.community_view,
+      moderators: [],
+    }),
+  );
   await page.goto(postUrl("/home/"));
   await expect(page.getByTestId("post-card")).toBeVisible();
 
@@ -48,7 +54,7 @@ test("mobile post toolbar uses a white background, black title, and pink control
     "rgb(255, 255, 255)",
   );
   await expect(
-    toolbar.getByText("asklemmy@lemmy.ml", { exact: true }),
+    toolbar.getByText(GET_POST_RES.post_view.community.title, { exact: true }),
   ).toHaveCSS("color", "rgb(0, 0, 0)");
   await expect(toolbar.locator("ion-back-button")).toHaveCSS("color", pink);
   await expect(sort).toHaveCSS("color", pink);

@@ -86,6 +86,25 @@ test.describe("login", () => {
     });
   });
 
+  test("mobile guest login controls use the brand color on the home page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/home");
+
+    const account = page
+      .getByTestId("user-sidebar-trigger")
+      .getByRole("button");
+    const pink = "rgb(212, 0, 145)";
+    await expect(account).toHaveCSS("color", pink);
+    await account.click();
+    await expect(page.getByTestId("user-sidebar-login")).toHaveCSS(
+      "color",
+      pink,
+    );
+  });
+
   test("via instance selection", async ({ page }, testInfo) => {
     const isMobile = testInfo.project.name.includes("Mobile");
     await openAuthModal(page, isMobile);

@@ -139,6 +139,7 @@ function convertCommunity(
     id: community.id,
     apId: community.actor_id,
     handle: createHandle({ apId: community.actor_id, name: community.name }),
+    title: community.title,
     instanceId: community.instance_id,
     icon: community.icon ?? null,
     banner: community.banner ?? null,

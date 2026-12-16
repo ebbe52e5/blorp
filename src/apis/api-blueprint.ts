@@ -171,9 +171,8 @@ export const communitySchema = z.object({
     )
     .optional(),
   nsfw: z.boolean(),
-  // Lemmy v4 only, used by the community settings page. description
-  // holds the summary.
   title: z.string().optional(),
+  // Lemmy v4 community settings keep the summary in description.
   sidebar: z.string().nullable().optional(),
   visibility: z
     .enum([

@@ -235,6 +235,7 @@ function convertCommunity(
       apId: communityView.community.actor_id,
       name: communityView.community.name,
     }),
+    title: communityView.community.title,
     icon: communityView.community.icon ?? null,
     nsfw: communityView.community.nsfw,
     ...(counts

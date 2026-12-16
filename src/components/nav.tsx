@@ -114,7 +114,12 @@ export function UserDropdown() {
         data-testid="user-sidebar-trigger"
         className="contents"
       >
-        <Button variant="outline" size="icon" aria-label={USER_DROPDOWN_ARIA}>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={USER_DROPDOWN_ARIA}
+          className={person ? undefined : "text-brand hover:text-brand"}
+        >
           {content}
         </Button>
       </IonMenuToggle>
@@ -354,7 +359,7 @@ export function UserSidebar() {
           <IonMenuToggle menu={RIGHT_SIDEBAR_MENU_ID} autoHide={false}>
             <button
               onClick={() => requireAuth()}
-              className="flex w-full flex-row items-center gap-2 text-lg"
+              className="flex w-full flex-row items-center gap-2 text-lg max-md:text-brand"
               data-testid="user-sidebar-login"
             >
               Login / Signup
