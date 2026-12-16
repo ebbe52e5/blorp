@@ -15,19 +15,19 @@
 }
 
 .markdown-content h3 {
-  @apply text-xl font-black;
+  @apply text-[1.375rem]/7 font-black;
 }
 
 .markdown-content h4 {
-  @apply text-lg font-bold;
+  @apply text-xl font-black;
 }
 
 .markdown-content h5 {
-  @apply text-lg font-black;
+  @apply text-lg font-bold;
 }
 
 .markdown-content h6 {
-  @apply text-lg font-bold;
+  @apply text-base font-bold;
 }
 
 .markdown-content code {
