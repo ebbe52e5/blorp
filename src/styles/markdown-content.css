@@ -19,7 +19,7 @@
 }
 
 .markdown-content h4 {
-  @apply text-xl font-bold;
+  @apply text-lg font-bold;
 }
 
 .markdown-content h5 {
