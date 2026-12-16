@@ -483,6 +483,12 @@ function LargePostCard({
           id={titleId}
         >
           {post.deleted ? "deleted" : post.removed ? "removed" : post.title}
+          {detailView && post.authorName && !post.deleted && !post.removed && (
+            <span className="text-sm font-normal text-muted-foreground">
+              {" --- "}
+              {post.authorName}
+            </span>
+          )}
         </span>
         {!detailView &&
           post.body &&

@@ -90,6 +90,7 @@ export function postToDraft(
 ): Draft {
   return {
     title: post.title,
+    ...(post.authorName === undefined ? {} : { authorName: post.authorName }),
     body: post.body ?? "",
     communityHandle: post.communityHandle,
     createdAt: dayjs(post.createdAt).toDate().valueOf(),

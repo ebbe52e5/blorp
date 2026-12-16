@@ -9,6 +9,7 @@ import { SITE_WITH_USER } from "../test-utils/lemmy-api-fixtures";
 import { seedAuth, mockNodeinfo, jsonRoute } from "./test-utils";
 import { DB_NAME, DB_VERSION, TABLE_NAME } from "@/src/lib/db-constants";
 import { normalizeInstance } from "@/src/normalize-instance";
+import { getPerson, getSite } from "../test-utils/api";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -51,7 +52,15 @@ async function expectSelectedText(page: Page, expected: string) {
 
 async function seedDrafts(
   page: Page,
-  drafts: Record<string, { type: string; createdAt: number; title?: string }>,
+  drafts: Record<
+    string,
+    {
+      type: string;
+      createdAt: number;
+      title?: string;
+      communityHandle?: string;
+    }
+  >,
 ) {
   // createStorage.setItem serializes the zustand state as a JSON string,
   // so we store JSON.stringify({ state, version }) as the IDB value.
@@ -80,6 +89,48 @@ async function seedDrafts(
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
 test.describe("create post — draft initialization", () => {
+  test("the Zhifou author field defaults to the signed-in user and is required", async ({
+    page,
+  }) => {
+    const instance = normalizeInstance("lemmy.world");
+    const me = getPerson({
+      handle: "reporter@lemmy.world",
+      displayName: "Reporter",
+      followerCount: 0,
+    });
+    await seedAuth(page, {
+      uuid: TEST_UUID,
+      jwt: TEST_JWT,
+      instance,
+      site: getSite({ instance, me, admins: [me.apId], version: "1.0.0" }),
+    });
+    await seedDrafts(page, {
+      [OLDER_DRAFT_UUID]: {
+        type: "text",
+        createdAt: Date.now(),
+        title: "A report",
+        communityHandle: "writing@lemmy.world",
+      },
+    });
+    await page.route("**/nodeinfo/2.1*", (route) =>
+      jsonRoute(route, { software: { name: "lemmy", version: "1.0.0" } }),
+    );
+    await page.route("**/api/v4/**", (route) => route.abort());
+    await page.goto(`/create_post?id=${OLDER_DRAFT_UUID}`);
+
+    const author = page.getByRole("textbox", { name: "Author", exact: true });
+    const submit = page
+      .getByRole("button", { name: "Post", exact: true })
+      .last();
+    await expect(author).toHaveValue("Reporter");
+    await expect(submit).toBeEnabled();
+    await author.fill("   ");
+    await expect(page.getByText("Author is required.")).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await author.fill("Contributing writer");
+    await expect(submit).toBeEnabled();
+  });
+
   test("no drafts, no url params — shows blank form", async ({ page }) => {
     await setup(page);
     await page.goto("/create_post");
@@ -87,6 +138,9 @@ test.describe("create post — draft initialization", () => {
     const titleInput = page.getByTestId("create-post-title");
     await expect(titleInput).toBeVisible();
     await expect(titleInput).toHaveValue("");
+    await expect(
+      page.getByRole("textbox", { name: "Author", exact: true }),
+    ).toHaveCount(0);
   });
 
   test("url params pre-populate title and url without persisting a draft", async ({

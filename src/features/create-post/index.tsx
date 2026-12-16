@@ -57,7 +57,7 @@ import { useMedia } from "../../hooks";
 import { RelativeTime } from "../../components/relative-time";
 import { Deferred } from "../../lib/deferred";
 import { usePostFromStore } from "../../stores/posts";
-import { getAccountActorId, useAuth } from "../../stores/auth";
+import { getAccountActorId, getAccountSite, useAuth } from "../../stores/auth";
 import { Sidebar, SidebarContent } from "../../components/sidebar";
 import {
   isPostingRestrictedFor,
@@ -102,6 +102,7 @@ const EMPTY_ARR: never[] = [];
 // Lemmy's POST_BODY_MAX_LENGTH. It counts UTF-16 code units, like
 // String.length, so a Chinese character counts as one.
 const LEMMY_POST_BODY_MAX_LENGTH = 50_000;
+const POST_AUTHOR_MAX_LENGTH = 200;
 
 function stripNewlines(value: string) {
   return value.replace(/[\r\n]+/g, " ");
@@ -343,8 +344,15 @@ function CreatePostInner() {
 
   const post = usePostFromStore(draft.apId ?? undefined);
   const myUserId = useAuth((s) => getAccountActorId(s.getSelectedAccount()));
+  const account = useAuth((s) => getAccountSite(s.getSelectedAccount())?.me);
   const canEdit = isEdit && post?.creatorApId && myUserId === post.creatorApId;
   const postOwner = post?.creatorHandle;
+  // The existing follower-count capability identifies the zhifou.io Lemmy fork.
+  const supportsAuthor = _.isNumber(account?.followerCount);
+  const defaultAuthor =
+    account?.displayName?.trim() || parseHandle(account?.handle).name || "";
+  const authorName = draft.authorName ?? defaultAuthor;
+  const authorEmpty = supportsAuthor && !authorName.trim();
 
   const communitySoftware = useInstanceSoftwareQuery({
     instance: parseHandle(draft.communityHandle).host,
@@ -465,15 +473,19 @@ function CreatePostInner() {
       className={className}
       onClick={() => {
         try {
-          if (draft.communityHandle) {
+          if (draft.communityHandle && !authorEmpty) {
+            const submittedDraft = {
+              ...draft,
+              authorName: supportsAuthor ? authorName.trim() : undefined,
+            };
             const cleanup = () => {
               deleteDraft(draftId);
               reset();
             };
             if (isEdit) {
-              editPost.mutateAsync(draft).then(cleanup);
+              editPost.mutateAsync(submittedDraft).then(cleanup);
             } else {
-              createPost.mutateAsync(draft).then(cleanup);
+              createPost.mutateAsync(submittedDraft).then(cleanup);
             }
           }
         } catch {
@@ -485,6 +497,7 @@ function CreatePostInner() {
         (isEdit && !canEdit) ||
         postingRestricted ||
         !!mustJoinFirst ||
+        authorEmpty ||
         bodyTooLong ||
         (draft.type === "poll" &&
           (software === "lemmy" || communitySoftware === "lemmy"))
@@ -722,6 +735,33 @@ function CreatePostInner() {
                   }}
                 />
               </div>
+
+              {supportsAuthor && (
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor={`${id}-author`}>Author</Label>
+                  <Input
+                    id={`${id}-author`}
+                    value={authorName}
+                    required
+                    maxLength={POST_AUTHOR_MAX_LENGTH}
+                    aria-invalid={authorEmpty}
+                    aria-describedby={
+                      authorEmpty ? `${id}-author-error` : undefined
+                    }
+                    onChange={(event) =>
+                      patchDraft({ authorName: event.target.value })
+                    }
+                  />
+                  {authorEmpty && (
+                    <p
+                      id={`${id}-author-error`}
+                      className="text-sm text-destructive"
+                    >
+                      Author is required.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {(draft.type === "media" || draft.type === "link") && (
                 <div className="gap-2 flex flex-col">

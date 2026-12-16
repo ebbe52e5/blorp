@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
-import utcPlugin from "dayjs/plugin/utc";
+import utcPlugin from "dayjs/plugin/utc.js";
 import { Schemas, Software } from "@/src/apis/api-blueprint";
-import { createHandle } from "@/src/apis/utils";
+import { createHandle } from "@/src/lib/handle";
 import _ from "lodash";
 
 dayjs.extend(utcPlugin);

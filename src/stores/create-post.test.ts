@@ -180,6 +180,12 @@ describe("video media post", () => {
   });
 });
 
+test("the draft preserves the author when editing a post", () => {
+  const { post } = api.getPost({ post: { authorName: "供稿者" } });
+  const draft = postToDraft(post, []);
+  expect(draftToEditPostData(draft).authorName).toBe("供稿者");
+});
+
 describe("alt text", () => {
   const ALT = "A cat on a windowsill";
 

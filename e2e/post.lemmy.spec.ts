@@ -60,6 +60,65 @@ test("mobile post toolbar uses a white background, black title, and pink control
   await expect(sort).toHaveCSS("color", pink);
 });
 
+test("post detail displays the author after the title in a smaller font", async ({
+  page,
+}) => {
+  const { post, creator, community, counts } = GET_POST_RES.post_view;
+  const author = "供稿者";
+  const postView = {
+    post: {
+      ...post,
+      published_at: post.published,
+      author_name: author,
+      upvotes: counts.upvotes,
+      downvotes: counts.downvotes,
+      comments: counts.comments,
+    },
+    creator: {
+      ...creator,
+      ap_id: creator.actor_id,
+      published_at: creator.published,
+    },
+    community: {
+      ...community,
+      ap_id: community.actor_id,
+      published_at: community.published,
+      visibility: "public",
+    },
+    creator_banned_from_community: false,
+    tags: [],
+  };
+  await page.route("**/nodeinfo/2.1*", (route) =>
+    jsonRoute(route, { software: { name: "lemmy", version: "1.0.0" } }),
+  );
+  await page.route("**/api/v4/resolve_object?*", (route) =>
+    jsonRoute(route, { type_: "post", ...postView }),
+  );
+  await page.route("**/api/v4/post?*", (route) =>
+    jsonRoute(route, { post_view: postView, community_view: postView }),
+  );
+  await page.route("**/api/v4/community?*", (route) =>
+    jsonRoute(route, { community_view: postView, moderators: [] }),
+  );
+  await page.route("**/api/v4/comment/list?*", (route) =>
+    jsonRoute(route, { items: [] }),
+  );
+  await page.goto(postUrl("/home/"));
+
+  const byline = page.getByTestId("post-card").getByText(`--- ${author}`, {
+    exact: true,
+  });
+  await expect(byline).toBeVisible();
+  await expect(byline.locator("..")).toHaveText(`${post.name} --- ${author}`);
+  expect(
+    await byline.evaluate(
+      (element) =>
+        parseFloat(getComputedStyle(element).fontSize) <
+        parseFloat(getComputedStyle(element.parentElement!).fontSize),
+    ),
+  ).toBe(true);
+});
+
 for (const mode of ["rich text", "markdown"]) {
   test(`desktop comment editor submits below a long article (${mode})`, async ({
     page,

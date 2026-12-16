@@ -525,6 +525,9 @@ function voteFromActions(isUpvote: boolean | null | undefined) {
   return isUpvote ? 1 : -1;
 }
 
+// The zhifou.io Lemmy fork stores an editorial byline on local posts.
+type ForkPost = lemmyV4.Post & { author_name?: string };
+
 function convertPost({
   post,
   community,
@@ -551,6 +554,7 @@ function convertPost({
     createdAt: post.published_at,
     apId: post.ap_id,
     title: post.name,
+    authorName: (post as ForkPost).author_name,
     body: post.body ?? null,
     thumbnailUrl: post.thumbnail_url ?? null,
     embedVideoUrl: post.embed_video_url ?? null,
@@ -1884,6 +1888,7 @@ export class LemmyV4Api implements ApiBlueprint<lemmyV4.LemmyHttp> {
       url: form.url ?? undefined,
       body: form.body ?? undefined,
       name: form.title,
+      ...(_.isString(form.authorName) ? { author_name: form.authorName } : {}),
       alt_text: form.altText ?? undefined,
       custom_thumbnail: form.thumbnailUrl ?? undefined,
       nsfw: form.nsfw ?? undefined,
@@ -2219,6 +2224,7 @@ export class LemmyV4Api implements ApiBlueprint<lemmyV4.LemmyHttp> {
       community_id: community_view.community.id,
       custom_thumbnail: form.thumbnailUrl ?? undefined,
       name: form.title,
+      ...(_.isString(form.authorName) ? { author_name: form.authorName } : {}),
       nsfw: form.nsfw ?? undefined,
       url: form.url ?? undefined,
       tags: this.resolveTagIds(form.flairs, community_view.tags),

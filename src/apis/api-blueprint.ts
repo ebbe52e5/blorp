@@ -85,6 +85,8 @@ export const postSchema = z.object({
   isBannedFromCommunity: z.boolean(),
   communityInstanceId: z.number().nullable().optional(),
   title: z.string(),
+  // Optional editorial byline from the zhifou.io Lemmy fork.
+  authorName: z.string().optional(),
   body: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
   embedVideoUrl: z.string().nullable(),
@@ -593,6 +595,7 @@ const formFlairSchema = flairSchema.pick({ title: true, apId: true });
 export const editPostSchema = postSchema
   .pick({
     title: true,
+    authorName: true,
     url: true,
     body: true,
     altText: true,
@@ -608,6 +611,7 @@ export const editPostSchema = postSchema
 export const createPostSchema = postSchema
   .pick({
     title: true,
+    authorName: true,
     url: true,
     body: true,
     altText: true,

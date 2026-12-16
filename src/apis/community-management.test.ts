@@ -780,6 +780,36 @@ describe("LemmyV4Api post tags", () => {
     expect(JSON.parse(String(call?.options.body))).not.toHaveProperty("tags");
   });
 
+  test("creates and edits a post byline without replacing its creator", async () => {
+    mockRoute("/api/v4/community", communityResponse, "get");
+    mockRoute(
+      "/api/v4/post",
+      { post_view: { ...postView, post: { ...POST, author_name: "张三" } } },
+      "post",
+    );
+    mockRoute(
+      "/api/v4/post",
+      { post_view: { ...postView, post: { ...POST, author_name: "李四" } } },
+      "put",
+    );
+
+    const created = await api.createPost({
+      ...EMPTY_POST_FORM,
+      authorName: "张三",
+    });
+    expect(lastBody()).toHaveProperty("author_name", "张三");
+    expect(created).toMatchObject({ authorName: "张三", creatorId: PERSON.id });
+
+    const { communityHandle: _, ...editFields } = EMPTY_POST_FORM;
+    const updated = await api.editPost({
+      ...editFields,
+      apId: POST.ap_id,
+      authorName: "李四",
+    });
+    expect(lastBody()).toHaveProperty("author_name", "李四");
+    expect(updated).toMatchObject({ authorName: "李四", creatorId: PERSON.id });
+  });
+
   test("editPost sends tags only when the form has flairs", async () => {
     mockRoute(
       "/api/v4/post",
