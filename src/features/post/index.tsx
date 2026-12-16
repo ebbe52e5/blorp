@@ -364,13 +364,13 @@ export default function Post() {
       <IonHeader>
         <IonToolbar
           data-tauri-drag-region
-          className="max-md:text-white"
+          className="max-md:text-brand max-md:dark:text-white"
           style={
             media.maxMd
               ? theme === "light"
                 ? {
-                    "--background": "var(--color-brand)",
-                    "--border-color": "var(--color-brand)",
+                    "--background": "white",
+                    "--ion-toolbar-color": "var(--color-brand)",
                   }
                 : {
                     "--border-color": "var(--color-background)",
@@ -379,8 +379,12 @@ export default function Post() {
           }
         >
           <ToolbarButtons side="left">
-            <ToolbarBackButton className="max-md:text-white max-md:dark:text-muted-foreground" />
-            <ToolbarTitle className="md:hidden" size="sm" numRightIcons={2}>
+            <ToolbarBackButton className="max-md:text-brand max-md:dark:text-muted-foreground" />
+            <ToolbarTitle
+              className="text-black dark:text-white md:hidden"
+              size="sm"
+              numRightIcons={2}
+            >
               {communityHandle ?? "Loading..."}
             </ToolbarTitle>
           </ToolbarButtons>
@@ -409,7 +413,7 @@ export default function Post() {
           <ToolbarButtons side="right">
             <CommentSortSelect
               variant="icon"
-              className="text-white dark:text-muted-foreground md:hidden"
+              className="text-brand dark:text-muted-foreground md:hidden"
             />
             <UserDropdown />
           </ToolbarButtons>

@@ -31,6 +31,29 @@ async function mockPostApis(page: Page) {
   );
 }
 
+test("mobile post toolbar uses a white background, black title, and pink controls", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await mockPostApis(page);
+  await page.goto(postUrl("/home/"));
+  await expect(page.getByTestId("post-card")).toBeVisible();
+
+  const sort = page.getByRole("button", { name: /comment sort/i });
+  const toolbar = page.locator("ion-toolbar").filter({ has: sort });
+  const pink = "rgb(212, 0, 145)";
+  await expect(toolbar.locator('[part="background"]')).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(
+    toolbar.getByText("asklemmy@lemmy.ml", { exact: true }),
+  ).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(toolbar.locator("ion-back-button")).toHaveCSS("color", pink);
+  await expect(sort).toHaveCSS("color", pink);
+});
+
 for (const mode of ["rich text", "markdown"]) {
   test(`desktop comment editor submits below a long article (${mode})`, async ({
     page,
