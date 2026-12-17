@@ -7,6 +7,7 @@ import {
 } from "../test-utils/lemmy-api-fixtures";
 import { seedAuth, jsonRoute, mockNodeinfo } from "./test-utils";
 import { normalizeInstance } from "../src/normalize-instance";
+import { DB_NAME, DB_VERSION, TABLE_NAME } from "@/src/lib/db-constants";
 
 const tabs = [
   { name: "home", base: "/home/" },
@@ -60,16 +61,15 @@ test("mobile post toolbar uses a white background, black title, and pink control
   await expect(sort).toHaveCSS("color", pink);
 });
 
-test("post detail displays the author after the title in a smaller font", async ({
-  page,
-}) => {
+const postAuthor = "供稿者";
+
+async function mockPostAuthorApis(page: Page) {
   const { post, creator, community, counts } = GET_POST_RES.post_view;
-  const author = "供稿者";
   const postView = {
     post: {
       ...post,
       published_at: post.published,
-      author_name: author,
+      author_name: postAuthor,
       upvotes: counts.upvotes,
       downvotes: counts.downvotes,
       comments: counts.comments,
@@ -88,6 +88,16 @@ test("post detail displays the author after the title in a smaller font", async 
     creator_banned_from_community: false,
     tags: [],
   };
+  const olderPost = {
+    ...postView,
+    post: {
+      ...postView.post,
+      id: post.id + 1,
+      ap_id: new URL(String(post.id + 1), post.ap_id).href,
+      name: "An older post",
+      author_name: undefined,
+    },
+  };
   await page.route("**/nodeinfo/2.1*", (route) =>
     jsonRoute(route, { software: { name: "lemmy", version: "1.0.0" } }),
   );
@@ -97,19 +107,24 @@ test("post detail displays the author after the title in a smaller font", async 
   await page.route("**/api/v4/post?*", (route) =>
     jsonRoute(route, { post_view: postView, community_view: postView }),
   );
+  await page.route("**/api/v4/post/list?*", (route) =>
+    jsonRoute(route, { items: [postView, olderPost] }),
+  );
   await page.route("**/api/v4/community?*", (route) =>
     jsonRoute(route, { community_view: postView, moderators: [] }),
   );
   await page.route("**/api/v4/comment/list?*", (route) =>
     jsonRoute(route, { items: [] }),
   );
-  await page.goto(postUrl("/home/"));
+}
 
-  const byline = page.getByTestId("post-card").getByText(`--- ${author}`, {
+async function expectPostAuthor(page: Page) {
+  const { name } = GET_POST_RES.post_view.post;
+  const byline = page.getByTestId("post-card").getByText(`--- ${postAuthor}`, {
     exact: true,
   });
   await expect(byline).toBeVisible();
-  await expect(byline.locator("..")).toHaveText(`${post.name} --- ${author}`);
+  await expect(byline.locator("..")).toHaveText(`${name} --- ${postAuthor}`);
   expect(
     await byline.evaluate(
       (element) =>
@@ -117,7 +132,56 @@ test("post detail displays the author after the title in a smaller font", async 
         parseFloat(getComputedStyle(element.parentElement!).fontSize),
     ),
   ).toBe(true);
+}
+
+test("post detail displays the author after the title in a smaller font", async ({
+  page,
+}) => {
+  await mockPostAuthorApis(page);
+  await page.goto(postUrl("/home/"));
+  await expectPostAuthor(page);
 });
+
+for (const { name, path } of [
+  { name: "Home", path: "/home" },
+  { name: "community", path: "/communities/c/asklemmy@lemmy.ml" },
+]) {
+  for (const postCardStyle of ["large", "small", "extra-small"]) {
+    test(`${name} feed displays post authors in the ${postCardStyle} layout`, async ({
+      page,
+    }) => {
+      await mockPostAuthorApis(page);
+      await page.addInitScript(
+        ({ dbName, version, table, settings }) => {
+          const request = indexedDB.open(dbName, version);
+          request.onupgradeneeded = () =>
+            request.result.createObjectStore(table);
+          request.onsuccess = () => {
+            request.result
+              .transaction(table, "readwrite")
+              .objectStore(table)
+              .put(settings, "zustand_settings");
+          };
+        },
+        {
+          dbName: DB_NAME,
+          version: DB_VERSION,
+          table: TABLE_NAME,
+          settings: JSON.stringify({ state: { postCardStyle }, version: 1 }),
+        },
+      );
+      await page.goto(path);
+      await expectPostAuthor(page);
+      const oldTitle = page
+        .getByTestId("post-card")
+        .getByText("An older post", { exact: true });
+      await expect(oldTitle).toBeVisible();
+      if (postCardStyle !== "large") {
+        await expect(oldTitle).toHaveCSS("-webkit-line-clamp", /[23]/);
+      }
+    });
+  }
+}
 
 for (const mode of ["rich text", "markdown"]) {
   test(`desktop comment editor submits below a long article (${mode})`, async ({

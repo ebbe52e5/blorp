@@ -340,6 +340,44 @@ function CrossPosts({
   );
 }
 
+function PostTitle({
+  post,
+  id,
+  className,
+  clampClassName,
+  detailView,
+  featuredContext,
+}: {
+  post: Schemas.Post;
+  id?: string;
+  className: string;
+  clampClassName?: string;
+  detailView?: boolean;
+  featuredContext?: PostProps["featuredContext"];
+}) {
+  // The zhifou.io Lemmy fork supplies an optional author byline.
+  const author =
+    !post.deleted &&
+    !post.removed &&
+    (detailView ||
+      featuredContext === "home" ||
+      featuredContext === "community")
+      ? post.authorName
+      : undefined;
+
+  return (
+    <span id={id} className={cn(className, !author && clampClassName)}>
+      {post.deleted ? "deleted" : post.removed ? "removed" : post.title}
+      {author && (
+        <span className="text-[min(0.875rem,0.875em)] font-normal text-muted-foreground">
+          {" --- "}
+          {author}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function LargePostCard({
   post,
   creator,
@@ -474,22 +512,17 @@ function LargePostCard({
         disable={detailView}
         onClick={() => post.nsfw && revealPost(apId)}
       >
-        <span
+        <PostTitle
+          post={post}
+          detailView={detailView}
+          featuredContext={featuredContext}
           className={twMerge(
             "relative text-xl font-medium select-text break-words",
             ABOVE_LINK_OVERLAY,
             !detailView && post.read && "text-muted-foreground",
           )}
           id={titleId}
-        >
-          {post.deleted ? "deleted" : post.removed ? "removed" : post.title}
-          {detailView && post.authorName && !post.deleted && !post.removed && (
-            <span className="text-sm font-normal text-muted-foreground">
-              {" --- "}
-              {post.authorName}
-            </span>
-          )}
-        </span>
+        />
         {!detailView &&
           post.body &&
           !post.deleted &&
@@ -871,15 +904,20 @@ export function SmallPostCard({
           )}
           onClick={() => post.nsfw && revealPost(apId)}
         >
-          <span
+          <PostTitle
+            post={post}
+            detailView={detailView}
+            featuredContext={featuredContext}
             className={cn(
-              "relative line-clamp-2 md:line-clamp-3 select-text break-words",
+              "relative select-text break-words",
               ABOVE_LINK_OVERLAY,
-              flairs && flairs.length > 0 && "line-clamp-1 md:line-clamp-2",
             )}
-          >
-            {post.deleted ? "deleted" : post.removed ? "removed" : post.title}
-          </span>
+            clampClassName={
+              flairs?.length
+                ? "line-clamp-1 md:line-clamp-2"
+                : "line-clamp-2 md:line-clamp-3"
+            }
+          />
         </Link>
 
         <div
@@ -984,15 +1022,20 @@ function ExtraSmallPostCard({
           )}
           onClick={() => post.nsfw && revealPost(apId)}
         >
-          <span
+          <PostTitle
+            post={post}
+            detailView={detailView}
+            featuredContext={featuredContext}
             className={cn(
-              "relative line-clamp-2 md:line-clamp-3 select-text break-words",
+              "relative select-text break-words",
               ABOVE_LINK_OVERLAY,
-              flairs && flairs.length > 0 && "line-clamp-1 md:line-clamp-2",
             )}
-          >
-            {post.deleted ? "deleted" : post.removed ? "removed" : post.title}
-          </span>
+            clampClassName={
+              flairs?.length
+                ? "line-clamp-1 md:line-clamp-2"
+                : "line-clamp-2 md:line-clamp-3"
+            }
+          />
         </Link>
 
         <div
