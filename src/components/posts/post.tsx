@@ -361,7 +361,8 @@ function PostTitle({
     !post.removed &&
     (detailView ||
       featuredContext === "home" ||
-      featuredContext === "community")
+      featuredContext === "community" ||
+      featuredContext === "user")
       ? post.authorName
       : undefined;
 

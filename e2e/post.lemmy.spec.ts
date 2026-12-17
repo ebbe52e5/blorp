@@ -101,8 +101,27 @@ async function mockPostAuthorApis(page: Page) {
   await page.route("**/nodeinfo/2.1*", (route) =>
     jsonRoute(route, { software: { name: "lemmy", version: "1.0.0" } }),
   );
-  await page.route("**/api/v4/resolve_object?*", (route) =>
-    jsonRoute(route, { type_: "post", ...postView }),
+  const personView = { person: postView.creator, is_admin: false };
+  await page.route("**/api/v4/resolve_object?*", (route) => {
+    const query = new URL(route.request().url()).searchParams.get("q");
+    return jsonRoute(
+      route,
+      query === creator.actor_id
+        ? { type_: "person", ...personView }
+        : { type_: "post", ...postView },
+    );
+  });
+  await page.route("**/api/v4/person?*", (route) =>
+    jsonRoute(route, {
+      person_view: personView,
+      moderates: [],
+      multi_communities_created: [],
+    }),
+  );
+  await page.route("**/api/v4/person/content?*", (route) =>
+    jsonRoute(route, {
+      items: [postView, olderPost].map((item) => ({ ...item, type_: "post" })),
+    }),
   );
   await page.route("**/api/v4/post?*", (route) =>
     jsonRoute(route, { post_view: postView, community_view: postView }),
@@ -140,11 +159,16 @@ test("post detail displays the author after the title in a smaller font", async 
   await mockPostAuthorApis(page);
   await page.goto(postUrl("/home/"));
   await expectPostAuthor(page);
+  await expect(page.getByRole("link", { name: postAuthor })).toHaveCount(0);
 });
 
 for (const { name, path } of [
   { name: "Home", path: "/home" },
   { name: "community", path: "/communities/c/asklemmy@lemmy.ml" },
+  {
+    name: "profile",
+    path: `/home/u/${encodeURIComponent(GET_POST_RES.post_view.creator.actor_id)}`,
+  },
 ]) {
   for (const postCardStyle of ["large", "small", "extra-small"]) {
     test(`${name} feed displays post authors in the ${postCardStyle} layout`, async ({
