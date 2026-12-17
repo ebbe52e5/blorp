@@ -82,6 +82,7 @@ import { useContextSelector } from "use-context-selector";
 import { parseHandle } from "../../apis/utils";
 import { Textarea } from "@/src/components/ui/textarea";
 import { NO_FOCUS_RING } from "@/src/features/create-community/shared";
+import { SessionImportPreview } from "./session-import";
 
 dayjs.extend(localizedFormat);
 
@@ -294,6 +295,7 @@ function CreatePostInner() {
   const draftId = useContextSelector(Context, (s) => s.draftId);
   const patchDraft = useContextSelector(Context, (s) => s.patchDraft);
   const reset = useContextSelector(Context, (s) => s.reset);
+  const [sessionDraftId, setSessionDraftId] = useState<string>();
 
   const id = useId();
   const [title, setTitle] = useState(draft.title ?? "");
@@ -341,9 +343,12 @@ function CreatePostInner() {
       : null;
   const flairs = useFlairs(community?.flairs?.map((f) => f.id));
   const flairLookup = useFlairLookup(flairs);
+  const selectedFlairs = draft.flairs?.map(flairLookup).filter(isNotNil) ?? [];
 
   const post = usePostFromStore(draft.apId ?? undefined);
   const myUserId = useAuth((s) => getAccountActorId(s.getSelectedAccount()));
+  const sessionInstance = useAuth((s) => s.getSelectedAccount().instance);
+  const sessionJwt = useAuth((s) => s.getSelectedAccount().jwt);
   const account = useAuth((s) => getAccountSite(s.getSelectedAccount())?.me);
   const canEdit = isEdit && post?.creatorApId && myUserId === post.creatorApId;
   const postOwner = post?.creatorHandle;
@@ -360,6 +365,18 @@ function CreatePostInner() {
 
   const softwareInfo = useSoftware();
   const { software } = softwareInfo;
+  // The Session importer is specific to the zhifou.io Lemmy fork.
+  const showSessionOption =
+    (import.meta.env.DEV ||
+      import.meta.env.MODE === "session-preview" ||
+      import.meta.env["REACT_APP_ENABLE_SESSION_IMPORT"] === "1") &&
+    supportsAuthor &&
+    software === "lemmy" &&
+    !isEdit;
+  const isSession = showSessionOption && sessionDraftId === draftId;
+  const isPoll = !isSession && draft.type === "poll";
+  const showMediaPicker =
+    !isSession && (draft.type === "media" || draft.type === "link");
   const bodyLength = draft.body?.length ?? 0;
   const bodyMaxLength =
     software === "lemmy" ? LEMMY_POST_BODY_MAX_LENGTH : undefined;
@@ -470,6 +487,7 @@ function CreatePostInner() {
   const getPostButton = (className: string) => (
     <LoadingButton
       size="sm"
+      data-testid="submit-ordinary-post"
       className={className}
       onClick={() => {
         try {
@@ -532,7 +550,8 @@ function CreatePostInner() {
           <IonTitle>{isEdit ? "Edit" : "Create"} post</IonTitle>
 
           <ToolbarButtons side="right">
-            {getPostButton(cn("xl:hidden", showDrafts && "max-xl:hidden"))}
+            {!isSession &&
+              getPostButton(cn("xl:hidden", showDrafts && "max-xl:hidden"))}
             <UserDropdown />
           </ToolbarButtons>
         </IonToolbar>
@@ -590,9 +609,14 @@ function CreatePostInner() {
                 type="single"
                 variant="outline"
                 size="sm"
-                value={draft.type}
+                value={isSession ? "session" : draft.type}
                 onValueChange={(val) => {
+                  if (val === "session" && showSessionOption) {
+                    setSessionDraftId(draftId);
+                    return;
+                  }
                   if (val) {
+                    setSessionDraftId(undefined);
                     const patch: Partial<Draft> = {
                       type: val as Draft["type"],
                     };
@@ -612,15 +636,18 @@ function CreatePostInner() {
                 {showPollOption && (
                   <ToggleGroupItem value="poll">Poll</ToggleGroupItem>
                 )}
+                {showSessionOption && (
+                  <ToggleGroupItem value="session">Session</ToggleGroupItem>
+                )}
               </ToggleGroup>
 
-              {draft.type === "poll" && software === "lemmy" && (
+              {isPoll && software === "lemmy" && (
                 <p className="text-sm text-destructive">
                   Lemmy doesn't support polls. Switch to a different post type
                   or use a PieFed account.
                 </p>
               )}
-              {draft.type === "poll" && communitySoftware === "lemmy" && (
+              {isPoll && communitySoftware === "lemmy" && (
                 <p className="text-sm text-destructive">
                   Lemmy communities don't support polls. Switch to a different
                   post type or use a PieFed community.
@@ -641,7 +668,7 @@ function CreatePostInner() {
                   <Label htmlFor={`${id}-nsfw`}>NSFW</Label>
                 </div>
 
-                {draft.type === "poll" && (
+                {isPoll && (
                   <div className="flex items-center gap-1.5">
                     <Checkbox
                       id={`${id}-local`}
@@ -674,9 +701,7 @@ function CreatePostInner() {
                         flairs: values,
                       });
                     }}
-                    value={
-                      draft.flairs?.map(flairLookup).filter(isNotNil) ?? []
-                    }
+                    value={selectedFlairs}
                     options={flairs.map((flair) => ({
                       label: flair.title,
                       value: flair,
@@ -692,7 +717,33 @@ function CreatePostInner() {
                 </div>
               )}
 
-              {draft.type === "link" && (
+              {isSession && !flairs?.length && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled
+                  className="self-start"
+                >
+                  Add tags
+                </Button>
+              )}
+
+              {showSessionOption && (
+                <div hidden={!isSession}>
+                  <SessionImportPreview
+                    key={`${sessionInstance}-${myUserId}-${draftId}`}
+                    community={communityView}
+                    nsfw={draft.nsfw ?? false}
+                    tags={selectedFlairs}
+                    disabled={postingRestricted || !!mustJoinFirst}
+                    instance={sessionInstance}
+                    jwt={sessionJwt}
+                    visible={isSession}
+                  />
+                </div>
+              )}
+
+              {!isSession && draft.type === "link" && (
                 <div className="gap-1 flex flex-col">
                   <Label htmlFor={`${id}-link`}>Link</Label>
                   <Input
@@ -707,7 +758,7 @@ function CreatePostInner() {
                 </div>
               )}
 
-              <div className="flex flex-col gap-1">
+              <div className={cn("flex flex-col gap-1", isSession && "hidden")}>
                 <Label htmlFor={`${id}-title`}>Title</Label>
                 <Textarea
                   id={`${id}-title`}
@@ -736,7 +787,7 @@ function CreatePostInner() {
                 />
               </div>
 
-              {supportsAuthor && (
+              {!isSession && supportsAuthor && (
                 <div className="flex flex-col gap-1">
                   <Label htmlFor={`${id}-author`}>Author</Label>
                   <Input
@@ -763,7 +814,7 @@ function CreatePostInner() {
                 </div>
               )}
 
-              {(draft.type === "media" || draft.type === "link") && (
+              {showMediaPicker && (
                 <div className="gap-2 flex flex-col">
                   <Label htmlFor={`${id}-media`}>
                     {acceptsVideo ? "Image or video" : "Image"}
@@ -831,7 +882,7 @@ function CreatePostInner() {
                 </div>
               )}
 
-              {draft.type === "poll" && (
+              {isPoll && (
                 <>
                   <div className="flex flex-col">
                     <Label className="mb-2">Poll Options</Label>
@@ -930,7 +981,12 @@ function CreatePostInner() {
                 </>
               )}
 
-              <div className="gap-2 flex flex-col flex-1">
+              <div
+                className={cn(
+                  "gap-2 flex flex-col flex-1",
+                  isSession && "hidden",
+                )}
+              >
                 <Label htmlFor={`${id}-body`}>Body</Label>
                 <MarkdownEditor
                   id={`${id}-body`}
@@ -974,7 +1030,7 @@ function CreatePostInner() {
                 )}
               </div>
 
-              {getPostButton("self-end max-xl:hidden")}
+              {!isSession && getPostButton("self-end max-xl:hidden")}
             </div>
           )}
 
@@ -1142,6 +1198,10 @@ const ChooseCommunityMemoed = memo(function ChooseCommunity({
                   onClick={() => {
                     patchDraft({
                       communityHandle: item.handle,
+                      flairs:
+                        draft.communityHandle === item.handle
+                          ? draft.flairs
+                          : [],
                     });
                     closeModal();
                   }}
